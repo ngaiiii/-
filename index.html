@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2025 期权时光机 - AI复盘导师版</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --accent-color: #38bdf8;
+            --profit-color: #4ade80;
+            --loss-color: #f87171;
+            --text-main: #f8fafc;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 15px;
+        }
+
+        .container { max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 15px; }
+        .card { background: var(--card-bg); border-radius: 12px; padding: 18px; box-shadow: 0 4px 6px rgba(0,0,0,0.2); border: 1px solid #334155; }
+        h2, h3, h4 { margin-top: 0; color: var(--accent-color); }
+        
+        .flex-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+        select, input, button {
+            background: #334155; color: white; border: 1px solid #475569;
+            padding: 8px 12px; border-radius: 6px; font-size: 14px;
+        }
+        button { background: #0284c7; cursor: pointer; font-weight: bold; border: none; }
+        button:hover { background: #0369a1; }
+        
+        .btn-next { background: #22c55e; }
+        .btn-next:hover { background: #16a34a; }
+        .btn-prev { background: #eab308; color: #0f172a; }
+        .btn-prev:hover { background: #ca8a04; }
+
+        .dashboard { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+        .stat-box { background: rgba(0,0,0,0.2); padding: 12px; border-radius: 8px; text-align: center; border: 1px solid #1e293b; }
+        .stat-val { font-size: 18px; font-weight: bold; margin-top: 5px; }
+
+        .strategy-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 10px; }
+        
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+        th, td { padding: 10px; text-align: left; border-bottom: 1px solid #334155; }
+        th { background: rgba(0,0,0,0.3); color: #94a3b8; }
+
+        .quote-panel {
+            background: rgba(34, 197, 94, 0.1);
+            border: 1px solid var(--profit-color);
+            padding: 12px;
+            border-radius: 8px;
+            margin-top: 12px;
+        }
+        .quote-data { font-size: 16px; font-weight: bold; color: #4ade80; }
+
+        .stock-section { border-top: 2px dashed #334155; margin-top: 15px; padding-top: 15px; }
+        .badge { padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: bold; }
+        .badge-income { background: #16a34a; color: white; }
+        .badge-combo { background: #7c3aed; color: white; }
+
+        /* 弹窗及复盘专属样式 */
+        .game-over-mask {
+            display: none;
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 23, 42, 0.96); z-index: 9999;
+            overflow-y: auto; padding: 40px 20px; box-sizing: border-box;
+        }
+        .game-over-box {
+            background: #1e293b; border: 2px solid var(--accent-color);
+            border-radius: 16px; max-width: 750px; width: 100%; margin: 0 auto; padding: 30px; text-align: left;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+        }
+        .ai-report {
+            background: #0f172a; border-left: 4px solid #a855f7;
+            padding: 15px; margin-top: 20px; border-radius: 0 8px 8px 0;
+            font-size: 14px; line-height: 1.6; color: #e2e8f0;
+        }
+        .ai-report h4 { margin-top: 0; color: #a855f7; display: flex; align-items: center; gap: 6px; }
+        .report-card { background: #1e293b; border: 1px solid #334155; padding: 12px; border-radius: 6px; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="game-over-mask" id="gameOverModal">
+    <div class="game-over-box">
+        <div style="text-align: center;">
+            <div class="award-title" id="modalTitle">🏆 2025赛季 最终年终报告</div>
+            <div style="font-size: 16px; color:#94a3b8; margin-bottom: 5px;">初始资产: $100,000.00</div>
+            <div style="font-size: 24px; font-weight: bold; margin-bottom: 15px;" id="modalNetWorth">最终资产: $120,000.00 (+20%)</div>
+            <div style="font-size: 15px; color:#cbd5e1; font-style:italic; border-bottom: 1px dashed #475569; padding-bottom: 15px;" id="modalComment">评语。</div>
+        </div>
+
+        <div class="ai-report">
+            <h4>🤖 AI 导师量化对赌盘复盘诊断</h4>
+            <div id="aiReviewContent">暂无开仓记录，无法生成分析。下一局多试试开仓收息吧！</div>
+        </div>
+
+        <div style="text-align: center; margin-top: 25px;">
+            <button onclick="restartFromModal()" style="background:#22c55e; padding:12px 40px; font-size:16px; border-radius:8px;">开启新一轮收租对赌</button>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+    <div class="card">
+        <h2>⏳ 2025 期权时光机 <span style="color:#a855f7; font-size:14px;">(🤖 AI 导师诊股完全体)</span></h2>
+        <div class="flex-row">
+            <label>选择操作标的:</label>
+            <select id="stockSelect" onchange="applyStrategyTemplate()">
+                <option value="TSLA">特斯拉 (TSLA)</option>
+                <option value="NVDA">英伟达 (NVDA)</option>
+                <option value="AAPL">苹果 (AAPL)</option>
+            </select>
+            <button class="btn-prev" onclick="changeDay(-1)">⏪ 后退 1 天</button>
+            <button class="btn-next" onclick="changeDay(1)">⏩ 前进 1 天</button>
+            <button style="background: #64748b;" onclick="resetGame()">🔄 重新开始</button>
+        </div>
+        <br>
+        
+        <div class="dashboard">
+            <div class="stat-box">
+                <div>📅 赛季进度 (目标: 360天)</div>
+                <div class="stat-val" style="color: #eab308;"><span id="dayNumDisplay">1</span> / 360 天</div>
+            </div>
+            <div class="stat-box">
+                <div>📅 交易具体日期</div>
+                <div class="stat-val" id="dateDisplay" style="color:var(--accent-color);">2025-01-02</div>
+            </div>
+            <div class="stat-box">
+                <div>💵 当天股票收盘价</div>
+                <div class="stat-val" id="stockPriceDisplay" style="color:#f43f5e; font-size:22px;">$0.00</div>
+            </div>
+        </div>
+        <br>
+        <div class="dashboard">
+            <div class="stat-box">
+                <div>📊 账户总资产 (含持仓市值)</div>
+                <div class="stat-val" id="netWorthDisplay" style="color: var(--profit-color); font-size:20px;">$100,000.00</div>
+            </div>
+            <div class="stat-box">
+                <div>💰 可用现金</div>
+                <div class="stat-val" id="cashDisplay">$100,000.00</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>🛒 智能收息流策略仓位建立</h3>
+        
+        <div style="background: rgba(255,255,255,0.05); padding:12px; border-radius:8px; margin-bottom:12px;">
+            <label style="color: #4ade80; font-weight:bold;">💡 一键应用收息模板:</label>
+            <select id="strategyTemplate" onchange="applyStrategyTemplate()" style="background:#1e293b; border-color:#22c55e; width: 100%; margin-top:5px;">
+                <option value="CUSTOM">--- 手动自由调整单腿 ---</option>
+                <option value="WHEEL_PUT">【稳定收息】现金担保 Short Put (自动设定低 5% 行权价，Theta 收租)</option>
+                <option value="COVERED_CALL">【股票担保】正股备兑 Covered Call (一键买100股正股 + 卖高5%的Call)</option>
+                <option value="BULL_PUT_SPREAD">【跨价组合】安全看跌价差 Bull Put Spread (卖低5%的Put + 买低10%的Put保护)</option>
+            </select>
+        </div>
+
+        <div class="strategy-grid">
+            <div>
+                <label>方向/类型</label>
+                <select id="optType" onchange="updateLiveQuote()">
+                    <option value="BUY_CALL">买入看涨 (Long Call)</option>
+                    <option value="BUY_PUT">买入看跌 (Long Put)</option>
+                    <option value="SELL_CALL">卖出看涨 (Short Call) ⚠️收租/备兑</option>
+                    <option value="SELL_PUT">卖出看跌 (Short Put) ⚠️纯收租/接盘</option>
+                </select>
+            </div>
+            <div>
+                <label>行权价 (Strike)</label>
+                <input type="number" id="optStrike" oninput="updateLiveQuote()">
+            </div>
+            <div>
+                <label>期限 (Duration)</label>
+                <select id="optDuration" onchange="updateLiveQuote()">
+                    <option value="7">7天后 (高Theta周权)</option>
+                    <option value="30">30天后 (稳健月权)</option>
+                    <option value="90">90天后 (长期期权)</option>
+                </select>
+            </div>
+            <div>
+                <label>张数 (100股/张)</label>
+                <input type="number" id="optQty" value="1" min="1" oninput="updateLiveQuote()">
+            </div>
+            <div style="display:flex; align-items:flex-end;">
+                <button onclick="executeSelectedStrategy()" style="width:100%; background:#0ea5e9; font-size:15px;">🚀 确认策略建仓</button>
+            </div>
+        </div>
+
+        <div class="quote-panel" id="quotePanel">
+            📢 预估总变动权利金: <span class="quote-data" id="liveQuoteDisplay">$0.00</span> 
+            <small style="color:#94a3b8; margin-left:10px;">(富途打包费: <span id="liveFeeDisplay">$0.98</span>)</small>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>💼 我的当前期权持仓 (赚取 Theta 损耗中)</h3>
+        <div style="overflow-x: auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>策略/持仓描述</th>
+                        <th>方向</th>
+                        <th>建仓成本/收租金</th>
+                        <th>当前市价</th>
+                        <th>数量</th>
+                        <th>当前盈亏</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody id="positionTable"></tbody>
+            </table>
+        </div>
+
+        <div class="stock-section">
+            <h4>📦 我的正股持仓账户 (担保资产核心区)</h4>
+            <div style="overflow-x: auto;">
+                <table>
+                    <thead>
+                        <tr style="background: rgba(255,255,255,0.05);">
+                            <th>股票代码</th>
+                            <th>持股数量</th>
+                            <th>买入成本</th>
+                            <th>当前市价</th>
+                            <th>正股市值</th>
+                            <th>正股盈亏</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="stockTable"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const INITIAL_CAPITAL = 100000;
+    const BASE_DATA = {
+        TSLA: [242, 218, 260, 295, 272, 310, 355, 320, 368, 412, 390, 435, 452],
+        NVDA: [118, 135, 148, 132, 160, 185, 172, 198, 215, 202, 240, 265, 282],
+        AAPL: [214, 220, 228, 222, 235, 242, 240, 248, 255, 251, 262, 268, 275]
+    };
+
+    function generateDailyData() {
+        let data = { TSLA: [], NVDA: [], AAPL: [] };
+        let startDate = new Date("2025-01-02");
+        for (let ticker in BASE_DATA) {
+            let nodes = BASE_DATA[ticker];
+            for (let i = 0; i < 360; i++) {
+                let monthProgress = i / 30;
+                let currentMonthIdx = Math.floor(monthProgress);
+                let nextMonthIdx = Math.min(12, currentMonthIdx + 1);
+                let insideMonthRatio = (i % 30) / 30;
+
+                let startP = nodes[currentMonthIdx];
+                let endP = nodes[nextMonthIdx];
+                
+                let trendPrice = startP + (endP - startP) * insideMonthRatio;
+                let noise = Math.sin(i * 1.8) * (startP * 0.04) + Math.cos(i * 0.9) * (startP * 0.02);
+                let finalPrice = Math.max(5, trendPrice + noise);
+
+                let dStr = new Date(startDate.getTime() + i * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+                data[ticker].push({ date: dStr, price: finalPrice });
+            }
+        }
+        return data;
+    }
+
+    const MARKET_DATA = generateDailyData();
+    let cash = INITIAL_CAPITAL;
+    let netWorth = INITIAL_CAPITAL;
+    let currentDayIdx = 0;
+    let positions = []; 
+    let stockPositions = {}; 
+    
+    // 🧠 核心：新增玩家交易黑匣子记录，用于年终 AI 深度诊断
+    let tradeHistoryLog = [];
+
+    function calculateOptionPrice(type, S, K, daysToExpiry) {
+        if (daysToExpiry <= 0) {
+            if (type.includes("CALL")) return Math.max(0, S - K);
+            if (type.includes("PUT")) return Math.max(0, K - S);
+        }
+        let iv = 0.42;
+        let T = daysToExpiry / 365;
+        let r = 0.045;
+        let d1 = (Math.log(S / K) + (r + (iv * iv) / 2) * T) / (iv * Math.sqrt(T));
+        let d2 = d1 - iv * Math.sqrt(T);
+
+        function cnd(x) {
+            let a1 = 0.31938153, a2 = -0.356563782, a3 = 1.781477937, a4 = -1.821255978, a5 = 1.330274429;
+            let L = Math.abs(x);
+            let K = 1.0 / (1.0 + 0.2316419 * L);
+            let w = 1.0 - 1.0 / Math.sqrt(2.0 * Math.PI) * Math.exp(-L * L / 2.0) * (a1 * K + a2 * K * K + a3 * Math.pow(K, 3) + a4 * Math.pow(K, 4) + a5 * Math.pow(K, 5));
+            if (x < 0) w = 1.0 - w;
+            return w;
+        }
+        let callPrice = S * cnd(d1) - K * Math.exp(-r * T) * cnd(d2);
+        if (type.includes("CALL")) return Math.max(0.01, callPrice);
+        return Math.max(0.01, K * Math.exp(-r * T) * cnd(-d2) - S * cnd(-d1));
+    }
+
+    function calculateFutuFee(qty) {
+        return Math.max(0.98, qty * (0.65 + 0.30 + 0.03));
+    }
+
+    function applyStrategyTemplate() {
+        const ticker = document.getElementById("stockSelect").value;
+        const S = MARKET_DATA[ticker][currentDayIdx].price;
+        const template = document.getElementById("strategyTemplate").value;
+
+        if (template === "CUSTOM") return;
+
+        if (template === "WHEEL_PUT") {
+            document.getElementById("optType").value = "SELL_PUT";
+            document.getElementById("optStrike").value = Math.round(S * 0.95);
+            document.getElementById("optDuration").value = "7";
+        } else if (template === "COVERED_CALL") {
+            document.getElementById("optType").value = "SELL_CALL";
+            document.getElementById("optStrike").value = Math.round(S * 1.05);
+            document.getElementById("optDuration").value = "30";
+        } else if (template === "BULL_PUT_SPREAD") {
+            document.getElementById("optType").value = "SELL_PUT";
+            document.getElementById("optStrike").value = Math.round(S * 0.95);
+            document.getElementById("optDuration").value = "30";
+        }
+        updateLiveQuote();
+    }
+
+    function updateLiveQuote() {
+        const ticker = document.getElementById("stockSelect").value;
+        const S = MARKET_DATA[ticker][currentDayIdx].price;
+        const type = document.getElementById("optType").value;
+        const K = parseFloat(document.getElementById("optStrike").value);
+        const duration = parseInt(document.getElementById("optDuration").value);
+        const qty = parseInt(document.getElementById("optQty").value);
+        const template = document.getElementById("strategyTemplate").value;
+
+        if (isNaN(K) || K <= 0 || isNaN(qty) || qty <= 0) return;
+
+        let fee = calculateFutuFee(qty);
+        if (template === "BULL_PUT_SPREAD") {
+            let sellP = calculateOptionPrice("SELL_PUT", S, K, duration);
+            let buyP = calculateOptionPrice("BUY_PUT", S, Math.round(S * 0.90), duration);
+            let netCredit = (sellP - buyP) * 100 * qty;
+            document.getElementById("liveQuoteDisplay").innerText = `净收入现款 +$${netCredit.toFixed(2)}`;
+            document.getElementById("liveFeeDisplay").innerText = `$${(fee * 2).toFixed(2)} (双腿组合费)`;
+        } else if (template === "COVERED_CALL") {
+            let sellP = calculateOptionPrice("SELL_CALL", S, K, duration);
+            let stockCost = S * 100 * qty;
+            let netCost = stockCost - (sellP * 100 * qty);
+            document.getElementById("liveQuoteDisplay").innerText = `备兑净支出 -$${netCost.toFixed(2)} (含买股票)`;
+            document.getElementById("liveFeeDisplay").innerText = `$${fee.toFixed(2)}`;
+        } else {
+            let singlePrice = calculateOptionPrice(type, S, K, duration);
+            let total = singlePrice * 100 * qty;
+            document.getElementById("liveQuoteDisplay").innerText = `${type.startsWith("SELL") ? '收入+' : '付出-'}$${total.toFixed(2)}`;
+            document.getElementById("liveFeeDisplay").innerText = `$${fee.toFixed(2)}`;
+        }
+    }
+
+    function executeSelectedStrategy() {
+        const ticker = document.getElementById("stockSelect").value;
+        const S = MARKET_DATA[ticker][currentDayIdx].price;
+        const K = parseFloat(document.getElementById("optStrike").value);
+        const duration = parseInt(document.getElementById("optDuration").value);
+        const qty = parseInt(document.getElementById("optQty").value);
+        const template = document.getElementById("strategyTemplate").value;
+
+        if (isNaN(K) || K <= 0) { alert("请输入有效的行权价！"); return; }
+
+        let fee = calculateFutuFee(qty);
+        let expiryDay = currentDayIdx + duration;
+        let logStrategyName = template !== "CUSTOM" ? template : document.getElementById("optType").value;
+
+        if (template === "BULL_PUT_SPREAD") {
+            let protectStrike = Math.round(S * 0.90);
+            let pSell = calculateOptionPrice("SELL_PUT", S, K, duration);
+            let pBuy = calculateOptionPrice("BUY_PUT", S, protectStrike, duration);
+            let credit = (pSell - pBuy) * 100 * qty;
+            let marginNeeded = (K - protectStrike) * 100 * qty;
+
+            if (cash + credit < marginNeeded + (fee * 2)) { alert("现金或保证金不足以建立此跨价组合！"); return; }
+            cash += (credit - fee * 2);
+            
+            positions.push({
+                ticker: ticker, type: "BULL_PUT_SPREAD", strike: K, protectStrike: protectStrike,
+                entryPrice: pSell - pBuy, qty: qty, expiryDayAbs: expiryDay, desc: `🛡️ 跨价组合 (Sell ${K}P / Buy ${protectStrike}P)`
+            });
+        } 
+        else if (template === "COVERED_CALL") {
+            let pSell = calculateOptionPrice("SELL_CALL", S, K, duration);
+            let totalStockCost = S * 100 * qty;
+            if (cash < (totalStockCost - (pSell * 100 * qty) + fee)) { alert("现金不足以买入正股建立备兑！"); return; }
+            
+            cash -= (totalStockCost - (pSell * 100 * qty) + fee);
+            if (!stockPositions[ticker]) stockPositions[ticker] = { qty: 0, cost: 0 };
+            stockPositions[ticker].qty += (qty * 100);
+            stockPositions[ticker].cost = S;
+
+            positions.push({
+                ticker: ticker, type: "COVERED_CALL", strike: K, entryPrice: pSell,
+                qty: qty, expiryDayAbs: expiryDay, desc: `📦 股票担保备兑 (Short ${K} Call)`
+            });
+        } 
+        else {
+            const type = document.getElementById("optType").value;
+            let singleP = calculateOptionPrice(type, S, K, duration);
+            let totalPrem = singleP * 100 * qty;
+
+            if (type.startsWith("BUY")) {
+                if (cash < totalPrem + fee) { alert("现金不足！"); return; }
+                cash -= (totalPrem + fee);
+            } else {
+                if (type === "SELL_CALL" && (!stockPositions[ticker] || stockPositions[ticker].qty < qty * 100)) {
+                    if (cash < (K * 100 * qty * 0.15)) { alert("无股票担保，且裸卖保证金不足！"); return; }
+                }
+                cash += (totalPrem - fee);
+            }
+
+            positions.push({
+                ticker: ticker, type: type, strike: K, entryPrice: singleP,
+                qty: qty, expiryDayAbs: expiryDay, desc: `${type === "SELL_PUT" ? '🏦 现金担保' : '🎒 单腿'} ${type.split('_')[1]} (${K})`
+            });
+        }
+
+        // 将建仓快照写入 AI 诊断池
+        tradeHistoryLog.push({
+            day: currentDayIdx + 1, date: MARKET_DATA[ticker][currentDayIdx].date,
+            ticker: ticker, strategy: logStrategyName, stockPriceAtEntry: S, strikeSelected: K,
+            duration: duration, finalPnl: 0, isSettled: false
+        });
+
+        document.getElementById("strategyTemplate").value = "CUSTOM"; 
+        updateUI();
+    }
+
+    function closePosition(idx) {
+        const pos = positions[idx];
+        const S = MARKET_DATA[pos.ticker][currentDayIdx].price;
+        let daysLeft = Math.max(0, pos.expiryDayAbs - currentDayIdx);
+        let fee = calculateFutuFee(pos.qty);
+        let currentPnl = 0;
+
+        if (pos.type === "BULL_PUT_SPREAD") {
+            let pSell = calculateOptionPrice("SELL_PUT", S, pos.strike, daysLeft);
+            let pBuy = calculateOptionPrice("BUY_PUT", S, pos.protectStrike, daysLeft);
+            let currentPrice = pSell - pBuy;
+            currentPnl = (pos.entryPrice - currentPrice) * 100 * pos.qty;
+            cash -= (currentPrice * 100 * pos.qty + fee * 2);
+        } else if (pos.type === "COVERED_CALL") {
+            let pSell = calculateOptionPrice("SELL_CALL", S, pos.strike, daysLeft);
+            currentPnl = (pos.entryPrice - pSell) * 100 * pos.qty;
+            cash -= (pSell * 100 * pos.qty + fee);
+        } else {
+            let p = calculateOptionPrice(pos.type, S, pos.strike, daysLeft);
+            currentPnl = pos.type.startsWith("BUY") ? (p - pos.entryPrice) * 100 * pos.qty : (pos.entryPrice - p) * 100 * pos.qty;
+            if (pos.type.startsWith("BUY")) cash += (p * 100 * pos.qty - fee);
+            else cash -= (p * 100 * pos.qty + fee);
+        }
+
+        // 更新黑匣子里对应记录的最终盈亏
+        updateHistoryLogPnl(pos.ticker, pos.strike, currentPnl);
+
+        positions.splice(idx, 1);
+        updateUI();
+    }
+
+    function updateHistoryLogPnl(ticker, strike, pnl) {
+        for (let i = tradeHistoryLog.length - 1; i >= 0; i--) {
+            if (tradeHistoryLog[i].ticker === ticker && tradeHistoryLog[i].strikeSelected === strike && !tradeHistoryLog[i].isSettled) {
+                tradeHistoryLog[i].finalPnl = pnl;
+                tradeHistoryLog[i].isSettled = true;
+                break;
+            }
+        }
+    }
+
+    function changeDay(days) {
+        if (currentDayIdx + days >= 360) {
+            currentDayIdx = 359; updateUI(); triggerYearEndSettlement(); return;
+        }
+        if (currentDayIdx + days < 0) { alert("已经回到年初！"); return; }
+        currentDayIdx += days;
+        if (days > 0) checkExpirationsAndAssignment();
+        updateUI();
+    }
+
+    function checkExpirationsAndAssignment() {
+        for (let i = positions.length - 1; i >= 0; i--) {
+            const pos = positions[i];
+            if (currentDayIdx >= pos.expiryDayAbs) {
+                const finalS = MARKET_DATA[pos.ticker][currentDayIdx].price;
+                let count = pos.qty * 100;
+                let finalPnl = 0;
+
+                if (pos.type === "COVERED_CALL" || pos.type === "SELL_CALL") {
+                    if (finalS > pos.strike) {
+                        if (stockPositions[pos.ticker] && stockPositions[pos.ticker].qty >= count) {
+                            stockPositions[pos.ticker].qty -= count;
+                            cash += (pos.strike * count);
+                            if (stockPositions[pos.ticker].qty === 0) delete stockPositions[pos.ticker];
+                        } else {
+                            cash -= ((finalS - pos.strike) * count);
+                        }
+                        finalPnl = pos.entryPrice * 100 * pos.qty; // 赚满权利金（但正股在行权价之上卖出）
+                    } else {
+                        finalPnl = pos.entryPrice * 100 * pos.qty;
+                    }
+                }
+                else if (pos.type === "SELL_PUT" || pos.type === "WHEEL_PUT") {
+                    if (finalS < pos.strike) {
+                        cash -= (pos.strike * count);
+                        if (!stockPositions[pos.ticker]) stockPositions[pos.ticker] = { qty: 0, cost: 0 };
+                        let oldQ = stockPositions[pos.ticker].qty;
+                        stockPositions[pos.ticker].qty += count;
+                        stockPositions[pos.ticker].cost = ((oldQ * stockPositions[pos.ticker].cost) + (pos.strike * count)) / stockPositions[pos.ticker].qty;
+                        finalPnl = (finalS - pos.strike) * count + (pos.entryPrice * 100 * pos.qty);
+                    } else {
+                        finalPnl = pos.entryPrice * 100 * pos.qty;
+                    }
+                }
+                else if (pos.type === "BULL_PUT_SPREAD") {
+                    let loss = (Math.max(0, pos.strike - finalS) - Math.max(0, pos.protectStrike - finalS)) * 100 * pos.qty;
+                    cash -= loss;
+                    finalPnl = (pos.entryPrice * 100 * pos.qty) - loss;
+                }
+                else {
+                    let v = pos.type === "BUY_CALL" ? Math.max(0, finalS - pos.strike) : Math.max(0, pos.strike - finalS);
+                    cash += (v * 100 * pos.qty);
+                    finalPnl = (v - pos.entryPrice) * 100 * pos.qty;
+                }
+
+                updateHistoryLogPnl(pos.ticker, pos.strike, finalPnl);
+                positions.splice(i, 1);
+            }
+        }
+    }
+
+    // 🤖 核心逻辑：游戏结束时触发的数学量化 AI 复盘分析引擎
+    function generateAIAnalysisReport() {
+        if (tradeHistoryLog.length === 0) return;
+
+        // 找最大盈利和最大亏损的操作
+        let bestTrade = tradeHistoryLog[0];
+        let worstTrade = tradeHistoryLog[0];
+
+        tradeHistoryLog.forEach(t => {
+            if (t.finalPnl > bestTrade.finalPnl) bestTrade = t;
+            if (t.finalPnl < worstTrade.finalPnl) worstTrade = t;
+        });
+
+        let html = `<div>本次赛季你共进行了 <b>${tradeHistoryLog.length}</b> 次策略建仓。由于你倾向于<b>【不猜方向、稳定收息】</b>，AI 导师针对你的关键操作进行了离线量化复盘：</div>`;
+
+        // 1. 分析最成功的一笔交易
+        if (bestTrade.finalPnl > 0) {
+            html += `
+            <div class="report-card" style="border-left: 4px solid var(--profit-color);">
+                <span style="color:var(--profit-color); font-weight:bold;">🏆 极佳时间价值收割点：</span><br>
+                你在第 <b>${bestTrade.day} 天</b> (${bestTrade.date})，当 <b>${bestTrade.ticker}</b> 股价为 $${bestTrade.stockPriceAtEntry.toFixed(2)} 时，建立了策略 <b>${bestTrade.strategy}</b>（行权价 $${bestTrade.strikeSelected}）。<br>
+                <b>🌟 为什么做的好：</b>你建仓后该股进入了对你极度有利的横盘损耗区，期权按计划发生了 Theta 暴跌，该笔操作净赚 <b>+$${bestTrade.finalPnl.toFixed(2)}</b>！你成功从买方手里抽干了时间利息。
+            </div>`;
+        }
+
+        // 2. 分析风险最大或亏损最重的一笔交易，并给出更优改进方案
+        html += `
+        <div class="report-card" style="border-left: 4px solid var(--loss-color);">
+            <span style="color:var(--loss-color); font-weight:bold;">⚠️ 风险敞口/回撤点诊断：</span><br>
+            在第 <b>${worstTrade.day} 天</b> (${worstTrade.date})，正股 <b>${worstTrade.ticker}</b> 价格为 $${worstTrade.stockPriceAtEntry.toFixed(2)}。你执意切入了行权价为 $${worstTrade.strikeSelected} 的 <b>${worstTrade.strategy}</b> 策略。<br>
+            这导致了阶段性大回撤或直接损失 <b>$${worstTrade.finalPnl.toFixed(2)}</b>。<br><br>
+            
+            <b>🛠️ 更好的改进方案（不看宏观经济的概率通关解）：</b><br>
+            * <b>方案 A（扩大安全垫）：</b> 当天不应贪恋高权利金。推荐将行权价向价外再挪移 <b>5%</b>（即选择 Delta 在 0.15 左右的极虚值）。虽然单张租金变少，但能把胜率直接拉高到 <b>85%</b> 以上，彻底过滤掉当天的宽幅震荡。<br>
+            * <b>方案 B（跨价无缝锁死风险）：</b> 既然喜欢稳定，遇到这种高波动率时，**不应单腿裸卖**。应当直接应用 <b>Bull Put Spread（看跌价差组合）</b>，在下方 10% 处顺手买入一张便宜的 Put 做防弹衣。即使正股当天暴跌腰斩，你的亏损也会被保险锁死在几百块钱以内，绝不会影响你的本金复利。
+        </div>`;
+
+        document.getElementById("aiReviewContent").innerHTML = html;
+    }
+
+    function triggerYearEndSettlement() {
+        let returnRate = ((netWorth - INITIAL_CAPITAL) / INITIAL_CAPITAL) * 100;
+        let title = ""; let comment = "";
+        document.getElementById("modalNetWorth").style.color = returnRate >= 0 ? "var(--profit-color)" : "var(--loss-color)";
+        document.getElementById("modalNetWorth").innerText = `最终资产: $${netWorth.toFixed(2)} (${returnRate >= 0 ? '+' : ''}${returnRate.toFixed(2)}%)`;
+
+        if (returnRate >= 50) {
+            title = "👑 华尔街庄家・绝对Theta之神！";
+            comment = "难以置信！你不看宏观经济，居然靠着高纯度的收息策略斩获了 50% 以上的净资产爆发？！你把复利和时间减损（Theta）玩成了艺术！";
+        } else if (returnRate >= 20) {
+            title = "🌟 传奇租金大亨・轮转策略宗师";
+            comment = "达成对赌！资产大涨超 20%！大盘起起落落，而你的账户每天都在准时收租。这才是真正优雅的资本家玩法！";
+        } else if (returnRate >= 0) {
+            title = "💵 稳健收租公・合格套利掌门人";
+            comment = "恭喜安全通关并实现盈利！这就是时间的朋友。你不去跟风预测市场牛熊，而是耐心地收取时间利息。";
+        } else if (returnRate >= -20) {
+            title = "📉 被白嫖的萌新・套利尚未修成";
+            comment = "一年下来略有亏损。可能是在正股高位时接盘了股票。阅读下面的 AI 复盘改进方案，重来一局！";
+        } else {
+            title = "🚨 慈善流动性大户・大额回撤";
+            comment = "翻车了！是不是沉迷单腿裸卖或者接盘后没做对冲？快看下面的 AI 改进策略！";
+        }
+        document.getElementById("modalTitle").innerText = title;
+        document.getElementById("modalComment").innerText = comment;
+        
+        // 🚀 触发复盘计算
+        generateAIAnalysisReport();
+        
+        document.getElementById("gameOverModal").style.display = "block";
+    }
+
+    function restartFromModal() { resetGame(); }
+    function sellStock(ticker) {
+        if (!stockPositions[ticker]) return;
+        cash += (stockPositions[ticker].qty * MARKET_DATA[ticker][currentDayIdx].price);
+        delete stockPositions[ticker];
+        updateUI();
+    }
+
+    function updateUI() {
+        const ticker = document.getElementById("stockSelect").value;
+        const currentMarket = MARKET_DATA[ticker][currentDayIdx];
+        
+        document.getElementById("dayNumDisplay").innerText = currentDayIdx + 1;
+        document.getElementById("dateDisplay").innerText = currentMarket.date;
+        document.getElementById("stockPriceDisplay").innerText = `$${currentMarket.price.toFixed(2)}`;
+
+        let totalOptionValue = 0;
+        const tbody = document.getElementById("positionTable");
+        tbody.innerHTML = '';
+        positions.forEach((pos, idx) => {
+            let daysLeft = Math.max(0, pos.expiryDayAbs - currentDayIdx);
+            let tPrice = MARKET_DATA[pos.ticker][currentDayIdx].price;
+            let currentOptPrice = 0;
+            let pnl = 0;
+
+            if (pos.type === "BULL_PUT_SPREAD") {
+                let pSell = calculateOptionPrice("SELL_PUT", tPrice, pos.strike, daysLeft);
+                let pBuy = calculateOptionPrice("BUY_PUT", tPrice, pos.protectStrike, daysLeft);
+                currentOptPrice = pSell - pBuy;
+                pnl = (pos.entryPrice - currentOptPrice) * 100 * pos.qty;
+                totalOptionValue -= (currentOptPrice * 100 * pos.qty);
+            } else if (pos.type === "COVERED_CALL") {
+                currentOptPrice = calculateOptionPrice("SELL_CALL", tPrice, pos.strike, daysLeft);
+                pnl = (pos.entryPrice - currentOptPrice) * 100 * pos.qty;
+                totalOptionValue -= (currentOptPrice * 100 * pos.qty);
+            } else {
+                currentOptPrice = calculateOptionPrice(pos.type, tPrice, pos.strike, daysLeft);
+                pnl = pos.type.startsWith("BUY") ? (currentOptPrice - pos.entryPrice) * 100 * pos.qty : (pos.entryPrice - currentOptPrice) * 100 * pos.qty;
+                totalOptionValue += (pos.type.startsWith("BUY") ? 1 : -1) * currentOptPrice * 100 * pos.qty;
+            }
+            
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+                <td><b>[${pos.ticker}] ${pos.desc}</b><br><small style="color:#94a3b8">⏰ 剩 ${daysLeft} 天到期</small></td>
+                <td><span class="badge ${pos.type.includes('BUY')?'badge-income':'badge-combo'}">${pos.type}</span></td>
+                <td>$${pos.entryPrice.toFixed(2)}</td>
+                <td>$${currentOptPrice.toFixed(2)}</td>
+                <td>${pos.qty}张</td>
+                <td style="font-weight:bold; color:${pnl >= 0 ? 'var(--profit-color)' : 'var(--loss-color)'}">${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)}</td>
+                <td><button style="background:#ef4444; padding:4px 8px; font-size:12px;" onclick="closePosition(${idx})">提前平仓</button></td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        let totalStockValue = 0;
+        const stockTbody = document.getElementById("stockTable");
+        stockTbody.innerHTML = '';
+        for (let sTicker in stockPositions) {
+            let stock = stockPositions[sTicker];
+            let livePrice = MARKET_DATA[sTicker][currentDayIdx].price;
+            let stockValue = stock.qty * livePrice;
+            let stockPnl = (livePrice - stock.cost) * stock.qty;
+            totalStockValue += stockValue;
+
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+                <td><b>${sTicker}</b></td>
+                <td>${stock.qty} 股</td>
+                <td>$${stock.cost.toFixed(2)}</td>
+                <td>$${livePrice.toFixed(2)}</td>
+                <td>$${stockValue.toFixed(2)}</td>
+                <td style="font-weight:bold; color:${stockPnl >= 0 ? 'var(--profit-color)' : 'var(--loss-color)'}">${stockPnl >= 0 ? '+' : ''}$${stockPnl.toFixed(2)}</td>
+                <td><button style="background:#f59e0b; padding:4px 8px; font-size:12px; color:#0f172a;" onclick="sellStock('${sTicker}')">市价割肉/清仓</button></td>
+            `;
+            stockTbody.appendChild(tr);
+        }
+
+        netWorth = cash + totalOptionValue + totalStockValue;
+        document.getElementById("cashDisplay").innerText = `$${cash.toFixed(2)}`;
+        document.getElementById("netWorthDisplay").innerText = `$${netWorth.toFixed(2)}`;
+    }
+
+    function resetGame() {
+        cash = INITIAL_CAPITAL; currentDayIdx = 0; positions = []; stockPositions = {}; tradeHistoryLog = [];
+        document.getElementById("strategyTemplate").value = "CUSTOM";
+        document.getElementById("gameOverModal").style.display = "none";
+        updateUI();
+        applyStrategyTemplate();
+    }
+
+    resetGame();
+</script>
+</body>
+</html>
